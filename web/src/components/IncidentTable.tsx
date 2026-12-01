@@ -1,11 +1,7 @@
 import type { IncidentRow } from '@/lib/status';
 import { fmtTime, incidentLength } from '@/lib/format';
+import { INCIDENT_KIND } from '@/lib/incidentKinds';
 import { StatusBadge } from './StatusBadge';
-
-const TITLE: Record<IncidentRow['kind'], string> = {
-  node_offline: 'Node offline', service_down: 'Service unavailable',
-  prometheus_unavailable: 'Prometheus unavailable', metrics_failure: 'Metrics collection failure',
-};
 
 export function IncidentTable({ items, showNode = true }: { items: IncidentRow[]; showNode?: boolean }) {
   if (!items.length) return <p className="px-4 py-6 text-sm text-slate-400">No incidents match.</p>;
@@ -24,7 +20,7 @@ export function IncidentTable({ items, showNode = true }: { items: IncidentRow[]
           {items.map((i) => (
             <tr key={i.id} className="align-top">
               <td className="px-4 py-2"><StatusBadge status={i.resolved_at ? 'operational' : 'down'} label={i.resolved_at ? 'Resolved' : 'Active'} small /></td>
-              <td className="px-4 py-2 text-slate-100">{TITLE[i.kind]}{i.services?.name && <span className="text-slate-400"> — {i.services.name}</span>}</td>
+              <td className="px-4 py-2 text-slate-100">{INCIDENT_KIND[i.kind].down}{i.services?.name && <span className="text-slate-400"> — {i.services.name}</span>}</td>
               {showNode && <td className="px-4 py-2 text-slate-300">{i.nodes?.display_name ?? '—'}</td>}
               <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-slate-300">{fmtTime(i.started_at, i.nodes?.timezone)}</td>
               <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-slate-300">{i.resolved_at ? fmtTime(i.resolved_at, i.nodes?.timezone) : '—'}</td>

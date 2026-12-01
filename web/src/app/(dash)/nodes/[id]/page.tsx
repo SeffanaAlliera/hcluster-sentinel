@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { requireAdminPage } from '@/lib/auth';
 import { getNode, listIncidentsPage, listServices, metricSeries } from '@/lib/data';
-import { NODE_PREVIEW } from '@/lib/paging';
+import { ACTIVE_INCIDENT_CAP, NODE_PREVIEW } from '@/lib/paging';
 import { effectiveNodeStatus } from '@/lib/status';
 import { ago, bytes, duration, fmtTime, pct, tzLabel } from '@/lib/format';
 import { RANGES, parseRange } from '@/lib/validation';
@@ -24,8 +24,11 @@ export default async function NodePage({ params, searchParams }: { params: Promi
   const range = parseRange((await searchParams).range);
   const node = await getNode(supabase, id);
   if (!node) notFound();
-  const [services, incidents, ms, latestRes] = await Promise.all([
-    listServices(supabase, id), listIncidentsPage(supabase, { nodeId: id, status: 'all', page: 1, pageSize: NODE_PREVIEW }), metricSeries(supabase, id, range),
+  const [services, active, recent, ms, latestRes] = await Promise.all([
+    listServices(supabase, id),
+    listIncidentsPage(supabase, { nodeId: id, status: 'active', page: 1, pageSize: ACTIVE_INCIDENT_CAP }),
+    listIncidentsPage(supabase, { nodeId: id, status: 'resolved', page: 1, pageSize: NODE_PREVIEW }),
+    metricSeries(supabase, id, range),
     supabase.from('node_latest_metrics').select('name,label,value,source,ts').eq('node_id', id),
   ]);
   const latest = (latestRes.data ?? []) as LatestRow[];
@@ -146,10 +149,16 @@ export default async function NodePage({ params, searchParams }: { params: Promi
       </section>
 
       <section><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Services</h2><div className="card"><ServiceTable rows={services} showNode={false} canEdit /></div></section>
-      <section>
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Latest incidents</h2>
-          {incidents.total > NODE_PREVIEW && <Link href={`/incidents?node=${id}`} className="text-xs text-sky-400 hover:underline">View all {incidents.total} →</Link>}</div>
-        <div className="card"><IncidentList items={incidents.rows} showNode={false} /></div>
+      <section className="space-y-4">
+        <div>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Active incidents ({active.total})</h2>
+          <div className="card"><IncidentList items={active.rows} showNode={false} empty="No active incidents on this node." /></div>
+        </div>
+        <div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Recent incidents</h2>
+            {(recent.total > NODE_PREVIEW || active.total > 0) && <Link href={`/incidents?node=${id}`} className="text-xs text-sky-400 hover:underline">View all {recent.total + active.total} →</Link>}</div>
+          <div className="card"><IncidentList items={recent.rows} showNode={false} empty="No resolved incidents yet." /></div>
+        </div>
       </section>
 
       <section className="card space-y-3 p-4">
