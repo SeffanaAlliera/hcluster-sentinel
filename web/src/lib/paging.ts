@@ -1,5 +1,6 @@
 export const INCIDENT_PAGE_SIZE = 15;
-export const NODE_PREVIEW = 5;
+export const NODE_PREVIEW = 5;          // resolved incidents previewed on the node page
+export const ACTIVE_INCIDENT_CAP = 50;  // open incidents listed at once (the real total is always shown)
 
 /** Untrusted ?page= value -> integer >= 1 (anything else is page 1). */
 export function parsePage(raw: string | string[] | undefined): number {

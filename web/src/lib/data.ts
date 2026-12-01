@@ -47,10 +47,12 @@ export async function listServices(sb: SupabaseClient, nodeId?: string) {
   return (data as unknown as Row[]).map((s) => ({ ...s, node_name: s.nodes.display_name, effective: effectiveServiceStatus(s, effectiveNodeStatus(s.nodes)) }));
 }
 
+const INCIDENT_COLS = 'id,node_id,service_id,kind,title,detail,started_at,resolved_at,resolved_reason,nodes(display_name,timezone),services(name)';
+
 /** One page of incidents (newest first) plus the total row count, for the paged incident table. */
 export async function listIncidentsPage(sb: SupabaseClient, opts: { nodeId?: string; status?: 'all' | 'active' | 'resolved'; page: number; pageSize: number }) {
   const from = (opts.page - 1) * opts.pageSize;
-  let q = sb.from('incidents').select('*, nodes(display_name,timezone), services(name)', { count: 'exact' })
+  let q = sb.from('incidents').select(INCIDENT_COLS, { count: 'exact' })
     .order('started_at', { ascending: false }).range(from, from + opts.pageSize - 1);
   if (opts.nodeId) q = q.eq('node_id', opts.nodeId);
   if (opts.status === 'active') q = q.is('resolved_at', null);
@@ -61,7 +63,7 @@ export async function listIncidentsPage(sb: SupabaseClient, opts: { nodeId?: str
 }
 
 export async function listIncidents(sb: SupabaseClient, opts: { nodeId?: string; openOnly?: boolean; limit?: number } = {}) {
-  let q = sb.from('incidents').select('*, nodes(display_name,timezone), services(name)').order('started_at', { ascending: false }).limit(opts.limit ?? 100);
+  let q = sb.from('incidents').select(INCIDENT_COLS).order('started_at', { ascending: false }).limit(opts.limit ?? 100);
   if (opts.nodeId) q = q.eq('node_id', opts.nodeId);
   if (opts.openOnly) q = q.is('resolved_at', null);
   const { data, error } = await q;
@@ -69,15 +71,22 @@ export async function listIncidents(sb: SupabaseClient, opts: { nodeId?: string;
   return data as unknown as IncidentRow[];
 }
 
+/** Number of open incidents without transferring rows (head request). */
+export async function countActiveIncidents(sb: SupabaseClient) {
+  const { count, error } = await sb.from('incidents').select('id', { count: 'exact', head: true }).is('resolved_at', null);
+  if (error) throw error;
+  return count ?? 0;
+}
+
 export async function overview(sb: SupabaseClient) {
   await lazyEvaluate();
-  const [nodes, services, incidents, open] = await Promise.all([
-    listNodes(sb), sb.from('services').select('id,enabled'), listIncidents(sb, { limit: 8 }), listIncidents(sb, { openOnly: true, limit: 500 }),
+  const [nodes, services, incidents, activeCount] = await Promise.all([
+    listNodes(sb), sb.from('services').select('id,enabled'), listIncidents(sb, { limit: 8 }), countActiveIncidents(sb),
   ]);
   const count = (s: NodeStatus) => nodes.filter((n) => n.enabled && n.effective === s).length;
   return {
     totals: { nodes: nodes.length, online: count('online'), offline: count('offline'), degraded: count('degraded'), unknown: nodes.filter((n) => !n.enabled || n.effective === 'unknown').length,
-              services: (services.data ?? []).filter((s) => s.enabled).length, active_incidents: open.length },
+              services: (services.data ?? []).filter((s) => s.enabled).length, active_incidents: activeCount },
     nodes, recent_incidents: incidents,
   };
 }

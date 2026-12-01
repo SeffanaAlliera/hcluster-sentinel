@@ -1,16 +1,10 @@
 import type { IncidentRow } from '@/lib/status';
 import { ago, fmtTime, incidentLength } from '@/lib/format';
+import { INCIDENT_KIND as KIND } from '@/lib/incidentKinds';
 import { StatusBadge } from './StatusBadge';
 
-const KIND: Record<IncidentRow['kind'], { down: string; up: string }> = {
-  node_offline: { down: 'Node offline', up: 'Node recovered' },
-  service_down: { down: 'Service unavailable', up: 'Service recovered' },
-  prometheus_unavailable: { down: 'Prometheus unavailable', up: 'Prometheus recovered' },
-  metrics_failure: { down: 'Metrics collection failure', up: 'Metrics collection recovered' },
-};
-
-export function IncidentList({ items, showNode = true }: { items: IncidentRow[]; showNode?: boolean }) {
-  if (!items.length) return <p className="px-4 py-6 text-sm text-slate-400">No incidents recorded. 🎉</p>;
+export function IncidentList({ items, showNode = true, empty = 'No incidents recorded. 🎉' }: { items: IncidentRow[]; showNode?: boolean; empty?: string }) {
+  if (!items.length) return <p className="px-4 py-6 text-sm text-slate-400">{empty}</p>;
   return (
     <ul className="divide-y divide-ink-700">
       {items.map((i) => {
