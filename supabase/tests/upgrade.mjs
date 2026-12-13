@@ -47,7 +47,7 @@ await db.query('select public.ingest_report($1,$2,$3::jsonb)', [reg.node_id, reg
 ok((await q('select count(*)::int c from public.metrics'))[0].c === 2, 'old schema stored 2 metric rows');
 
 console.log('apply upgrade (+ re-run functions, process enum) — twice, to prove idempotence');
-for (let i = 0; i < 2; i++) for (const n of ['20260101000006_upgrade_labels.sql', '20260101000007_host_cpu.sql', '20260101000008_node_timezone.sql', '20260101000003_functions.sql', '20260101000005_process_check.sql']) await db.exec(f(n));
+for (let i = 0; i < 2; i++) for (const n of ['20260101000006_upgrade_labels.sql', '20260101000007_host_cpu.sql', '20260101000008_node_timezone.sql', '20260101000003_functions.sql', '20260101000005_process_check.sql', '20260101000009_power.sql']) await db.exec(f(n));
 
 console.log('data preserved');
 const node = (await q('select * from public.nodes'))[0];

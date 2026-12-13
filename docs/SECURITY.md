@@ -34,5 +34,8 @@ The browser never talks to Supabase at all: login is a server action and every r
 * Consider enabling **MFA** and CAPTCHA in Supabase Auth, and a custom domain behind Vercel's protection features.
 * Supabase free projects pause after ~1 week of inactivity; the agents' traffic keeps yours active.
 
+## CPU power readings (RAPL)
+Linux keeps the RAPL energy counters readable by root only, because fine-grained power readings can be used for side-channel attacks. The agent unit gives its own group (`hcluster`) read access to those files at start-up. The access lasts until reboot. If you do not want this, delete the `ExecStartPre=` line from the unit and restart: the Power page then shows no data for that node.
+
 ## Optional: Intel GPU utilisation (`gpu-intel.conf`)
 The default systemd unit grants no capabilities. Reading Intel GPU *utilisation* needs the kernel's performance counters, so it is an **opt-in drop-in** (`agent/systemd/gpu-intel.conf`) that adds only `CAP_PERFMON` and the `perf_event_open` syscall. Performance counters can in principle be used for side-channel profiling by a process that can run code as the agent user; the agent runs only its own code as an unprivileged user with no inbound network. Leave the drop-in out if you do not need the utilisation chart (the GPU clock speed does not need it). NVIDIA support needs `PrivateDevices=no` for the same reason (device nodes are hidden by default); AMD needs nothing extra.

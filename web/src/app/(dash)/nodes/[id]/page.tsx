@@ -54,6 +54,7 @@ export default async function NodePage({ params, searchParams }: { params: Promi
     .filter((m) => currentMounts.size === 0 || currentMounts.has(m)).sort();
   const cpuC = build([{ name: 'cpu_percent', label: '', legend: 'CPU', color: '#38bdf8' }]);
   const tempC = build([{ name: 'cpu_temp_celsius', label: '', legend: 'CPU temp', color: '#fb923c' }]);
+  const powerC = build([{ name: 'cpu_power_watts', label: '', legend: 'CPU power', color: '#fbbf24' }]);
   const memC = build([{ name: 'mem_percent', label: '', legend: 'Memory', color: '#a78bfa' }]);
   const sizeOf = (m: string) => driveList.find((d) => d.mount === m)?.total;
   const diskC = build(driveMounts.map((m, i) => ({ name: 'disk_percent', label: m, legend: sizeOf(m) ? `${m} · ${bytes(sizeOf(m))}` : m, color: COLORS[i % COLORS.length] })));
@@ -82,6 +83,7 @@ export default async function NodePage({ params, searchParams }: { params: Promi
     <MetricChart key="cpu" title="CPU utilisation" subtitle={cpuName} unit="percent" spanMs={span} tz={tzp} {...cpuC} />,
     <MetricChart key="temp" title="CPU temperature" subtitle={cpuName} unit="celsius" spanMs={span} tz={tzp} {...tempC} />,
     <MetricChart key="mem" title="Memory utilisation" subtitle={ramName} unit="percent" spanMs={span} tz={tzp} {...memC} />,
+    ...(powerC.series.length ? [<MetricChart key="power" title="CPU power (RAPL, not wall power)" subtitle={cpuName} unit="watts" spanMs={span} tz={tzp} {...powerC} />] : []),
     <MetricChart key="disk" title={`Disk utilisation${driveMounts.length > 1 ? ` (${driveMounts.length} drives)` : ''}`} unit="percent" spanMs={span} tz={tzp} {...diskC} />,
     <MetricChart key="rd" title="Disk read throughput (per drive)" unit="bytes" spanMs={span} tz={tzp} {...readC} />,
     <MetricChart key="wr" title="Disk write throughput (per drive)" unit="bytes" spanMs={span} tz={tzp} {...writeC} />,

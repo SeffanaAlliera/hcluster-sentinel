@@ -158,6 +158,12 @@ cd hcluster-sentinel && git pull && sudo ./agent/update.sh
 * If the service is not running/enabled, the update does not start it; it tells you.
 * `git pull` refusing because of a local mode change on the script: `git checkout -- agent/` or run `sudo bash ./agent/update.sh`.
 
+## Power page (CPU power)
+1. Run `supabase/migrations/20260101000009_power.sql` in the Supabase SQL Editor.
+2. Deploy the web app, then on each node: `git pull && sudo ./agent/update.sh`.
+
+Readings come from the CPU's RAPL counters: processor (plus RAM where reported), not wall power. They need the local metrics fallback left on (`fallback: true`, the default) and a machine that exposes `/sys/class/powercap/intel-rapl:*` (check with `ls /sys/class/powercap/`). Virtual machines usually do not.
+
 ## Removing the agent
 ```bash
 sudo ./agent/uninstall.sh            # remove service, code and the hcluster-agent command; KEEP config, token, backups and queue

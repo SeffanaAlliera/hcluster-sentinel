@@ -199,6 +199,8 @@ class LocalCollector:
         from .gpu import GpuCollector
         self.gpu = GpuCollector(sys_root) if gpu else None
         self.clock = clock
+        from .power import PowerCollector
+        self.power = PowerCollector(sys_root, clock)
         self._cpu: tuple[int, int] | None = None
         self._net: tuple[dict[str, tuple[int, int]], float] | None = None
         self._io: tuple[dict[str, tuple[int, int]], float] | None = None
@@ -218,6 +220,10 @@ class LocalCollector:
                 out.update(self.gpu.collect())
             except Exception:  # noqa: BLE001  a GPU reader must never break the other metrics
                 pass
+        try:
+            out.update(self.power.collect())
+        except Exception:  # noqa: BLE001  a power reader must never break the other metrics
+            pass
         temp = read_cpu_temp(self.sys_root)
         if temp is not None:
             out[("cpu_temp_celsius", "")] = temp

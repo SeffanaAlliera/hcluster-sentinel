@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient } from '@/lib/supabase/admin';
 import { RANGES, type RangeKey } from '@/lib/validation';
 import { seriesKey, type LatestRow } from '@/lib/metrics';
+import type { EnergyRow } from '@/lib/energy';
 import { effectiveNodeStatus, effectiveServiceStatus, type IncidentRow, type NodeRow, type NodeStatus, type ServiceRow } from '@/lib/status';
 
 export interface NodeView extends NodeRow { effective: NodeStatus; services_ok: number; services_total: number; latest: LatestRow[] }
@@ -92,7 +93,7 @@ export async function overview(sb: SupabaseClient) {
 }
 
 export const SERIES_METRICS = ['cpu_percent', 'cpu_temp_celsius', 'mem_percent', 'disk_percent', 'net_rx_bytes_per_sec', 'net_tx_bytes_per_sec', 'disk_read_bytes_per_sec', 'disk_write_bytes_per_sec',
-  'gpu_utilization_percent', 'gpu_clock_mhz', 'gpu_vram_percent'] as const;
+  'gpu_utilization_percent', 'gpu_clock_mhz', 'gpu_vram_percent', 'cpu_power_watts'] as const;
 const PAGE = 1000;   // PostgREST returns at most 1000 rows per request; labeled series can exceed that on 7d ranges
 
 export async function metricSeries(sb: SupabaseClient, nodeId: string, range: RangeKey) {
@@ -109,4 +110,25 @@ export async function metricSeries(sb: SupabaseClient, nodeId: string, range: Ra
     if (rows.length < PAGE) break;
   }
   return { range, from: from.toISOString(), to: to.toISOString(), bucket_seconds: bucket, series };
+}
+
+/** CPU power history per node, plus daily energy since `sinceDay`. */
+export async function powerData(sb: SupabaseClient, nodeIds: string[], range: RangeKey, sinceDay: string) {
+  const { seconds, bucket } = RANGES[range];
+  const to = new Date(); const from = new Date(to.getTime() - seconds * 1000);
+  const series: Record<string, [number, number][]> = {};
+  await Promise.all(nodeIds.map(async (id) => {
+    const { data, error } = await sb.rpc('metric_series', { p_node_id: id, p_names: ['cpu_power_watts'], p_from: from.toISOString(), p_to: to.toISOString(), p_bucket_seconds: bucket }).range(0, PAGE - 1);
+    if (error) throw error;
+    series[id] = ((data ?? []) as { bucket: string; value: number }[]).map((r) => [Date.parse(r.bucket), r.value]);
+  }));
+  const energy: EnergyRow[] = [];
+  for (let page = 0; page < 20; page++) {
+    const { data, error } = await sb.from('energy_daily').select('node_id,day,wh').gte('day', sinceDay).order('day').order('node_id').range(page * PAGE, page * PAGE + PAGE - 1);
+    // the table does not exist until migration 0009 has been applied
+    if (error) { if (error.code === '42P01' || error.code === 'PGRST205') return { series, energy: [], missingTable: true }; throw error; }
+    energy.push(...((data ?? []) as EnergyRow[]));
+    if ((data ?? []).length < PAGE) break;
+  }
+  return { series, energy, missingTable: false };
 }

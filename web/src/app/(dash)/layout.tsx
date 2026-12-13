@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function DashLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireAdminPage();
-  const nav = [['/', 'Overview'], ['/services', 'Services'], ['/incidents', 'Incidents']] as const;
+  const nav = [['/', 'Overview'], ['/services', 'Services'], ['/power', 'Power'], ['/incidents', 'Incidents']] as const;
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-ink-700 bg-ink-950/90 backdrop-blur">
