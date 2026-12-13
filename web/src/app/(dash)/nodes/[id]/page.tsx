@@ -15,6 +15,7 @@ import { cloneElement, type ReactElement } from 'react';
 import { MetricChart } from '@/components/MetricChart';
 import { RangeTabs } from '@/components/RangeTabs';
 import { NodeActions } from '@/components/NodeActions';
+import { RenameNode } from '@/components/RenameNode';
 import { StatCard } from '@/components/StatCard';
 
 export default async function NodePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ range?: string }> }) {
@@ -99,6 +100,7 @@ export default async function NodePage({ params, searchParams }: { params: Promi
           <h1 className="text-xl font-semibold text-white">{node.display_name}</h1>
           <StatusBadge status={node.enabled ? eff : 'disabled'} />
           <span className="font-mono text-xs text-slate-500">{node.hostname}</span>
+          <RenameNode key={node.id} id={node.id} displayName={node.display_name} hostname={node.hostname} />
         </div>
         <p className="mt-1 text-xs text-slate-500">All times on this page are in the node's own timezone: {node.timezone ? tzLabel(node.timezone) : 'unknown, showing UTC'}.</p>
         {node.enabled && node.status_reason && eff !== 'online' && <p className="mt-1 text-sm text-slate-400">{node.status_reason}</p>}

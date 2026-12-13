@@ -6,6 +6,7 @@ import { memoryLimit } from '../ratelimit';
 import { fmtTime, tzLabel, zoneParts } from '../format';
 import { pageCount, pageWindow, parsePage } from '../paging';
 import { drives, nics, pick, seriesKey, worstDrive, type LatestRow } from '../metrics';
+import { parseNodeSort, sortNodes } from '../sort';
 
 const NODE = '11111111-2222-3333-4444-555555555555';
 const base = (over: object = {}) => ({ schema: 1, node_id: NODE, reports: [{ collected_at: '2026-01-01T00:00:00Z', ...over }] });
@@ -163,5 +164,22 @@ describe('incident paging', () => {
     expect(pageWindow(1, 3)).toEqual([1, 2, 3]);
     expect(pageWindow(10, 20)).toEqual([1, null, 8, 9, 10, 11, 12, null, 20]);
     expect(pageWindow(2, 20)).toEqual([1, 2, 3, 4, null, 20]);
+  });
+});
+
+describe('node sorting', () => {
+  const n = (display_name: string, hostname: string, created_at: string) => ({ display_name, hostname, created_at });
+  const nodes = [n('beta', 'h10', '2026-01-01T00:00:00Z'), n('Alpha', 'h2', '2026-03-01T00:00:00Z'), n('gamma', 'h1', '2026-02-01T00:00:00Z')];
+  const hosts = (s: Parameters<typeof sortNodes>[1]) => sortNodes(nodes, s).map((x) => x.hostname);
+  it('orders by name, hostname (numeric) and date added', () => {
+    expect(hosts('name')).toEqual(['h2', 'h10', 'h1']);
+    expect(hosts('hostname')).toEqual(['h1', 'h2', 'h10']);
+    expect(hosts('oldest')).toEqual(['h10', 'h1', 'h2']);
+    expect(hosts('newest')).toEqual(['h2', 'h1', 'h10']);
+  });
+  it('falls back to display name for a missing or unknown value', () => {
+    expect(parseNodeSort(undefined)).toBe('name');
+    expect(parseNodeSort('toString')).toBe('name');
+    expect(parseNodeSort('newest')).toBe('newest');
   });
 });
