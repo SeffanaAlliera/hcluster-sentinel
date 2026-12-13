@@ -1,14 +1,19 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { requireAdminPage } from '@/lib/auth';
 import { overview } from '@/lib/data';
 import { NodeCard } from '@/components/NodeCard';
 import { StatCard } from '@/components/StatCard';
 import { IncidentList } from '@/components/IncidentList';
+import { NodeSortSelect } from '@/components/NodeSortSelect';
+import { NODE_SORT_COOKIE, parseNodeSort, sortNodes } from '@/lib/sort';
 
 export default async function Overview() {
   const { supabase } = await requireAdminPage();
   const o = await overview(supabase);
   const t = o.totals;
+  const sort = parseNodeSort((await cookies()).get(NODE_SORT_COOKIE)?.value);
+  const nodes = sortNodes(o.nodes, sort);
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
@@ -22,11 +27,11 @@ export default async function Overview() {
       </section>
 
       <section>
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Nodes</h2><Link href="/nodes/new" className="btn btn-primary">+ Add node</Link></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Nodes</h2><div className="flex flex-wrap items-center gap-3">{o.nodes.length > 1 && <NodeSortSelect current={sort} />}<Link href="/nodes/new" className="btn btn-primary">+ Add node</Link></div></div>
         {o.nodes.length === 0 ? (
           <div className="card p-8 text-center text-slate-400">No nodes yet. <Link href="/nodes/new" className="text-sky-300 underline">Add your first node</Link> to get an agent token.</div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{o.nodes.map((n) => <NodeCard key={n.id} n={n} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{nodes.map((n) => <NodeCard key={n.id} n={n} />)}</div>
         )}
       </section>
 
