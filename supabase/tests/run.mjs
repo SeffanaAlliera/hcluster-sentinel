@@ -57,6 +57,19 @@ ok((await q('select * from public.services where node_id=$1', [N])).length === 2
 ok((await one("select value from public.node_latest_metrics where node_id=$1 and name='cpu_percent'", [N])).value === 10, 'latest metric stored');
 ok((await openInc(N)).length === 0, 'no incidents');
 
+console.log('\ndaily energy');
+{
+  const e = await one("select * from public.register_node('pw','Power','hash-pw')");
+  const at = new Date(Date.now() - 60_000).toISOString();
+  const rep = report({ collected_at: at, host: { timezone: 'Asia/Manila' }, metrics_report: metricsReport('ok', 'ok', [{ name: 'cpu_energy_wh', value: 0.25, source: 'local' }]) });
+  await ingest(e.node_id, e.credential_id, [rep]);
+  await ingest(e.node_id, e.credential_id, [rep]);
+  const d = await q('select day::text, wh from public.energy_daily where node_id=$1', [e.node_id]);
+  ok(d.length === 1 && d[0].wh === 0.25, 'a resent report counts once');
+  ok(d[0]?.day === new Date(Date.parse(at) + 8 * 3600_000).toISOString().slice(0, 10), 'day is taken in the node timezone');
+  await q('delete from public.nodes where id=$1', [e.node_id]);
+}
+
 console.log('\nservice failure => DEGRADED, not OFFLINE');
 await ingest(N, C, [report({ services: [svc('jellyfin', 'down')] })]);
 n = await node(N);

@@ -12,6 +12,9 @@ User=hcluster
 Group=hcluster
 # HCLUSTER_TOKEN lives here (mode 0640 root:hcluster), never in config.yaml
 EnvironmentFile=/etc/hcluster-agent/agent.env
+# CPU power (RAPL): the energy counters are root-only, so let the agent's group read them. Runs as root ("+")
+# before the agent starts; "-" ignores failure on machines without RAPL.
+ExecStartPre=-+/bin/sh -c 'for f in /sys/class/powercap/intel-rapl:*/energy_uj; do chgrp hcluster "$$f" && chmod 0440 "$$f"; done'
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONPATH=/opt/hcluster-agent/app
 ExecStart=/opt/hcluster-agent/venv/bin/python -m hcluster_agent -c /etc/hcluster-agent/config.yaml run

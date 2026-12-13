@@ -6,6 +6,7 @@ import { memoryLimit } from '../ratelimit';
 import { fmtTime, tzLabel, zoneParts } from '../format';
 import { pageCount, pageWindow, parsePage } from '../paging';
 import { drives, nics, pick, seriesKey, worstDrive, type LatestRow } from '../metrics';
+import { kwh, lastDays, parseRate, peso, totalSeries } from '../energy';
 import { parseNodeSort, sortNodes } from '../sort';
 
 const NODE = '11111111-2222-3333-4444-555555555555';
@@ -181,5 +182,20 @@ describe('node sorting', () => {
     expect(parseNodeSort(undefined)).toBe('name');
     expect(parseNodeSort('toString')).toBe('name');
     expect(parseNodeSort('newest')).toBe('newest');
+  });
+});
+
+describe('power', () => {
+  it('totals nodes per bucket and bridges one missed bucket only', () => {
+    expect(totalSeries([[[0, 5], [60, 6], [120, 7], [180, 8]], [[0, 10]]], 60)).toEqual([[0, 15], [60, 16], [120, 7], [180, 8]]);
+  });
+  it('lists calendar days across a month boundary', () => {
+    expect(lastDays('2026-03-01', 3)).toEqual(['2026-02-27', '2026-02-28', '2026-03-01']);
+  });
+  it('formats energy and cost, and rejects a bad rate', () => {
+    expect(kwh(1500)).toBe('1.500 kWh');
+    expect(peso(1500, 10)).toBe('₱15.00');
+    for (const bad of [undefined, '', 'abc', '-1', '0']) expect(parseRate(bad)).toBeNull();
+    expect(parseRate('12.5')).toBe(12.5);
   });
 });
