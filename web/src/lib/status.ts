@@ -8,6 +8,12 @@ export interface NodeRow {
   uptime_seconds: number | null; prometheus_status: string; prometheus_error: string | null;
   prometheus_targets_up: number | null; prometheus_targets_total: number | null; prometheus_down_targets: string[];
   metrics_status: string; metrics_unavailable: string[]; created_at: string;
+  lan_ip?: string | null; vms?: VmRow[] | null; vms_at?: string | null;
+}
+export interface VmServiceRow { name: string; port: number; web?: 'http' | 'https' | null; path: string }
+export interface VmRow {
+  vmid: string; name: string; vcpus: number; cpu_percent?: number | null; mem_total_bytes?: number | null; mem_used_bytes?: number | null;
+  uptime_seconds?: number | null; ips: string[]; services: VmServiceRow[];
 }
 export interface ServiceRow {
   id: string; node_id: string; key: string; name: string; check_type: 'http' | 'tcp' | 'dns' | 'process'; target: string | null;

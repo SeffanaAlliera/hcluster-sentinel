@@ -27,7 +27,7 @@ export function NodeCard({ n }: { n: NodeView }) {
   return (
     <Link href={`/nodes/${n.id}`} className="card block p-4 transition hover:border-sky-500/50">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0"><div className="truncate text-base font-semibold text-white">{n.display_name}</div><div className="truncate font-mono text-xs text-slate-500">{n.hostname}</div></div>
+        <div className="min-w-0"><div className="truncate text-base font-semibold text-white">{n.display_name}</div><div className="truncate font-mono text-xs text-slate-500">{n.hostname}{n.vms ? ` · ${stale ? '—' : n.vms.length} VM${!stale && n.vms.length === 1 ? '' : 's'}` : ''}</div></div>
         <StatusBadge status={status} />
       </div>
       {n.status_reason && n.enabled && n.effective === 'degraded' && <p className="mt-2 text-xs text-amber-300/90">{n.status_reason}</p>}

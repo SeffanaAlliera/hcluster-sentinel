@@ -6,6 +6,7 @@ Tokens are never stored in the YAML file.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import uuid
@@ -96,6 +97,9 @@ class Config:
     log_level: str = "INFO"
     gpu_metrics: bool = True               # auto-detect GPUs (nothing is reported if there is none)
     net_per_interface: bool = False        # False = ONE overall network metric (all NICs summed)
+    vm_monitor: bool = True                # report running VMs (does nothing on a machine that hosts none)
+    vm_scan_services: bool = True          # probe each VM's well-known ports
+    vm_ips: dict[str, str] = field(default_factory=dict)   # VM id -> IP, when it cannot be detected
 
 
 def parse_status_ranges(value: Any) -> list[tuple[int, int]]:
@@ -260,6 +264,13 @@ def load_config(path: str, env: dict[str, str] | None = None) -> Config:
         raise ConfigError("intervals must be >= 5 seconds")
 
     loc = raw.get("local_metrics") or {}
+    vm = raw.get("vm_monitor") or {}
+    vm_ips = {str(k): str(v) for k, v in (vm.get("ips") or {}).items()}
+    for v in vm_ips.values():
+        try:
+            ipaddress.IPv4Address(v)
+        except ValueError as e:
+            raise ConfigError(f"vm_monitor.ips: '{v}' is not an IPv4 address") from e
     cfg = Config(
         api_url=validate_api_url(str(_req(api, "url", "api"))),
         node_id=node_id,
@@ -277,6 +288,9 @@ def load_config(path: str, env: dict[str, str] | None = None) -> Config:
         disk_exclude_prefixes=(list(loc["disk_exclude_prefixes"]) if loc.get("disk_exclude_prefixes") is not None else None),
         prometheus=parse_prometheus(raw.get("prometheus")),
         services=parse_services(raw.get("services")),
+        vm_monitor=bool(vm.get("enabled", True)),
+        vm_scan_services=bool(vm.get("scan_services", True)),
+        vm_ips=vm_ips,
         log_level=str(raw.get("log_level", "INFO")).upper(),
     )
     return cfg

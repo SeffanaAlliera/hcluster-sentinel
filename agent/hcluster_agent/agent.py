@@ -15,6 +15,7 @@ from .config import Config
 from .localmetrics import DEFAULT_DISK_EXCLUDE, LocalCollector, host_info
 from .prometheus import collect as prom_collect
 from .reporter import Reporter
+from .vms import VmCollector
 
 log = logging.getLogger("hcluster.agent")
 
@@ -53,6 +54,7 @@ class Agent:
         self.local = LocalCollector(cfg.disk_mountpoints or None, cfg.net_exclude_prefixes, disk_exclude=cfg.disk_exclude_prefixes,
                                    net_per_interface=cfg.net_per_interface, gpu=cfg.gpu_metrics)
         self.pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="check")
+        self.vms = VmCollector(cfg.vm_scan_services, cfg.vm_ips) if cfg.vm_monitor else None
         t = self.now()
         self.next_hb = t
         self.next_metrics = t
@@ -147,6 +149,13 @@ class Agent:
         if metrics_due:
             report["metrics_report"] = self.collect_metrics()
             self.next_metrics = self.now() + self.cfg.metrics_seconds
+            if self.vms:
+                try:
+                    vms = self.vms.collect()
+                    if vms is not None:                       # only VM hosts send the list
+                        report["vms"] = vms
+                except Exception:  # noqa: BLE001  VM detection must never cost a heartbeat
+                    log.exception("VM detection failed")
         self.next_hb = self.now() + self.cfg.heartbeat_seconds     # every report is also a heartbeat
         self.reporter.enqueue(report)
         return report

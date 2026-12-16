@@ -130,6 +130,11 @@ begin
       agent_version  = coalesce(left(p_report #>> '{agent,version}', 32), agent_version),
       uptime_seconds = coalesce(nullif(v_host->>'uptime_seconds', '')::bigint, uptime_seconds)
     where id = p_node_id;
+
+    -- latest snapshot of running VMs (only VM hosts send it)
+    if jsonb_typeof(p_report->'vms') = 'array' then
+      update public.nodes set vms = p_report->'vms', vms_at = v_ts where id = p_node_id;
+    end if;
   end if;
 
   -- service checks ----------------------------------------------------

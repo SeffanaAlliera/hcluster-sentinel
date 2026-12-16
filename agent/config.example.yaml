@@ -76,6 +76,15 @@ local_metrics:
 # See config.h1.example.yaml for a worked example (Jellyfin/Immich/Pi-hole/Syncthing/Samba).
 # Removing an entry stops its checks; delete the stale row from the node page in the dashboard.
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Virtual machines (Proxmox / QEMU). Automatic: a host with VMs reports the running ones, their IPs and the
+# services answering on their well-known ports. A machine without VMs reports nothing. All keys are optional.
+# vm_monitor:
+#   enabled: true
+#   scan_services: true          # false = list VMs only, never connect to them
+#   ips: { "100": 192.168.100.190 }   # VM id -> IP, for a VM whose address is not detected
+# ---------------------------------------------------------------------------
+
 services: []
   # - key: myservice             # stable id: lowercase letters, digits, - _ .
   #   name: My service

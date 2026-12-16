@@ -164,6 +164,14 @@ cd hcluster-sentinel && git pull && sudo ./agent/update.sh
 
 Readings come from the CPU's RAPL counters: processor (plus RAM where reported), not wall power. They need the local metrics fallback left on (`fallback: true`, the default) and a machine that exposes `/sys/class/powercap/intel-rapl:*` (check with `ls /sys/class/powercap/`). Virtual machines usually do not.
 
+## Web GUI links and virtual machines
+1. Run `supabase/migrations/20260101000010_lan_ip_vms.sql`, then re-run `20260101000003_functions.sql`, in the Supabase SQL Editor.
+2. Deploy the web app, then update the agent on each node (`git pull && sudo bash agent/update.sh`).
+3. Set each node's LAN IP (node page -> **Edit**). HTTP checks then link to the app's web page.
+   A link only works if the app listens on the LAN (not only on 127.0.0.1) and your browser can reach that address.
+4. A Proxmox node with the agent installed lists its running VMs automatically. See `vm_monitor` in `config.example.yaml`.
+   VM addresses come from the host's ARP table and services from TCP probes of well-known ports. LXC containers are not listed.
+
 ## Removing the agent
 ```bash
 sudo ./agent/uninstall.sh            # remove service, code and the hcluster-agent command; KEEP config, token, backups and queue
