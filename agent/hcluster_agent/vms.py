@@ -18,6 +18,7 @@ import socket
 import struct
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
+from urllib.parse import urljoin, urlsplit
 
 from .svcdiscover import Scanner, _http_matches, load_signatures
 
@@ -170,6 +171,19 @@ class VmCollector:
                         pass
 
     # ---- services inside a VM ------------------------------------------
+    def _get(self, scheme: str, ip: str, port: int, path: str) -> dict | None:
+        """GET that follows redirects, but only to another path on the same address and port."""
+        for _ in range(3):
+            resp = self.scanner.http_get(scheme, ip, port, path, 2.0)
+            if not resp or not 300 <= resp["status"] < 400:
+                return resp
+            target = next((v for k, v in resp["headers"].items() if k.lower() == "location"), "")
+            u = urlsplit(urljoin(f"{scheme}://{ip}:{port}{path}", target))
+            if u.scheme != scheme or u.hostname != ip or (u.port or {"http": 80, "https": 443}[scheme]) != port:
+                return resp
+            path = u.path or "/"
+        return resp
+
     def _open(self, ip: str, port: int) -> bool:
         try:
             with socket.create_connection((ip, port), timeout=CONNECT_TIMEOUT):
@@ -188,12 +202,15 @@ class VmCollector:
             h = sig.get("http") or {}
             if not (h.get("body_contains") or h.get("header_contains")):
                 continue
-            for port in sig.get("ports") or []:
+            known = list(sig.get("ports") or [])
+            if 80 in known:                                 # the same web UI is usually served over HTTPS too
+                known.append(443)
+            for port in known:
                 if port not in is_open or port in claimed:
                     continue
                 preferred = "https" if port in (443, 9443) else h.get("scheme", "http")
                 for scheme in dict.fromkeys([preferred, "http", "https"]):
-                    if _http_matches(sig, self.scanner.http_get(scheme, ip, port, h.get("path", "/"), 2.0)):
+                    if _http_matches(sig, self._get(scheme, ip, port, h.get("path", "/"))):
                         ui = "/admin/" if sig["id"] == "pihole" else "/"
                         found.append({"name": sig["name"], "port": port, "web": scheme, "path": ui})
                         claimed.add(port)
