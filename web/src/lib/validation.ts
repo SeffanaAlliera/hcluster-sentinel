@@ -43,6 +43,25 @@ const metricsReport = z.object({
   unavailable: z.array(z.string().regex(METRIC_RE)).max(64).default([]),
 });
 
+const ipv4 = z.string().regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/, 'IPv4 address');
+const byteCount = z.number().int().min(0).max(1e15);
+const vm = z.object({
+  vmid: text(64).pipe(z.string().min(1)),
+  name: text(80),
+  vcpus: z.number().int().min(1).max(4096),
+  cpu_percent: z.number().min(0).max(100).nullish(),
+  mem_total_bytes: byteCount.nullish(),
+  mem_used_bytes: byteCount.nullish(),
+  uptime_seconds: z.number().int().min(0).max(1e10).nullish(),
+  ips: z.array(ipv4).max(4).default([]),
+  services: z.array(z.object({
+    name: text(80),
+    port: z.number().int().min(1).max(65535),
+    web: z.enum(['http', 'https']).nullish(),
+    path: z.string().max(100).regex(/^\/[A-Za-z0-9._\/-]*$/).default('/'),
+  })).max(20).default([]),
+});
+
 export const report = z.object({
   collected_at: iso,
   agent: z.object({ version: text(32) }).partial().optional(),
@@ -53,6 +72,7 @@ export const report = z.object({
   }).partial().optional(),
   services: z.array(service).max(50).optional(),
   metrics_report: metricsReport.optional(),
+  vms: z.array(vm).max(32).optional(),
 });
 
 export const agentPayload = z.object({
@@ -74,6 +94,7 @@ export const nodeCreate = z.object({
 export const nodePatch = z.object({
   hostname: hostname.optional(),
   display_name: z.string().trim().min(1).max(80).optional(),
+  lan_ip: z.union([ipv4, z.literal('').transform(() => null), z.null()]).optional(),
   enabled: z.boolean().optional(),
   heartbeat_interval_seconds: z.number().int().min(5).max(3600).optional(),
   offline_threshold_seconds: z.number().int().min(10).max(86400).optional(),

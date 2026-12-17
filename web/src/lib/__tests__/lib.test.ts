@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { guiUrl, vmGuiUrl } from '../links';
 import { buildToken, hashSecret, newSecret, parseBearer, parseToken, verifySecret } from '../tokens';
 import { agentPayload, nodeCreate, parseRange } from '../validation';
 import { effectiveNodeStatus, effectiveServiceStatus } from '../status';
@@ -197,5 +198,19 @@ describe('power', () => {
     expect(peso(1500, 10)).toBe('₱15.00');
     for (const bad of [undefined, '', 'abc', '-1', '0']) expect(parseRate(bad)).toBeNull();
     expect(parseRate('12.5')).toBe(12.5);
+  });
+});
+
+describe('web GUI links', () => {
+  const http = (target: string) => ({ check_type: 'http' as const, target });
+  it('swaps loopback for the node address and drops health-check paths', () => {
+    expect(guiUrl(http('http://127.0.0.1:8096/health'), '192.168.100.183')).toBe('http://192.168.100.183:8096/');
+    expect(guiUrl(http('http://127.0.0.1:80/admin/'), '192.168.100.181')).toBe('http://192.168.100.181/admin/');
+  });
+  it('gives no link without a LAN IP or a web page', () => {
+    expect(guiUrl(http('http://127.0.0.1:8096/health'), null)).toBeNull();
+    expect(guiUrl({ check_type: 'tcp', target: '127.0.0.1:22' }, '10.0.0.1')).toBeNull();
+    expect(guiUrl(http('javascript:alert(1)'), '10.0.0.1')).toBeNull();
+    expect(vmGuiUrl({ name: 'SSH', port: 22, web: null, path: '/' }, '10.0.0.2')).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient } from '@/lib/supabase/admin';
 import { RANGES, type RangeKey } from '@/lib/validation';
+import { ACTIVE_INCIDENT_CAP } from '@/lib/paging';
 import { seriesKey, type LatestRow } from '@/lib/metrics';
 import type { EnergyRow } from '@/lib/energy';
 import { effectiveNodeStatus, effectiveServiceStatus, type IncidentRow, type NodeRow, type NodeStatus, type ServiceRow } from '@/lib/status';
@@ -40,12 +41,12 @@ export async function getNode(sb: SupabaseClient, id: string) {
 }
 
 export async function listServices(sb: SupabaseClient, nodeId?: string) {
-  let q = sb.from('services').select('*, nodes(display_name,enabled,status,last_heartbeat_at,offline_threshold_seconds)').order('name');
+  let q = sb.from('services').select('*, nodes(*)').order('name');
   if (nodeId) q = q.eq('node_id', nodeId);
   const { data, error } = await q;
   if (error) throw error;
-  type Row = ServiceRow & { nodes: Pick<NodeRow, 'display_name' | 'enabled' | 'status' | 'last_heartbeat_at' | 'offline_threshold_seconds'> };
-  return (data as unknown as Row[]).map((s) => ({ ...s, node_name: s.nodes.display_name, effective: effectiveServiceStatus(s, effectiveNodeStatus(s.nodes)) }));
+  type Row = ServiceRow & { nodes: Pick<NodeRow, 'display_name' | 'enabled' | 'status' | 'last_heartbeat_at' | 'offline_threshold_seconds' | 'lan_ip'> };
+  return (data as unknown as Row[]).map(({ nodes, ...s }) => ({ ...s, node_name: nodes.display_name, lan_ip: nodes.lan_ip, effective: effectiveServiceStatus(s, effectiveNodeStatus(nodes)) }));
 }
 
 const INCIDENT_COLS = 'id,node_id,service_id,kind,title,detail,started_at,resolved_at,resolved_reason,nodes(display_name,timezone),services(name)';
@@ -63,10 +64,11 @@ export async function listIncidentsPage(sb: SupabaseClient, opts: { nodeId?: str
   return { rows: (data ?? []) as unknown as IncidentRow[], total: count ?? 0 };
 }
 
-export async function listIncidents(sb: SupabaseClient, opts: { nodeId?: string; openOnly?: boolean; limit?: number } = {}) {
+export async function listIncidents(sb: SupabaseClient, opts: { nodeId?: string; openOnly?: boolean; resolvedOnly?: boolean; limit?: number } = {}) {
   let q = sb.from('incidents').select(INCIDENT_COLS).order('started_at', { ascending: false }).limit(opts.limit ?? 100);
   if (opts.nodeId) q = q.eq('node_id', opts.nodeId);
   if (opts.openOnly) q = q.is('resolved_at', null);
+  if (opts.resolvedOnly) q = q.not('resolved_at', 'is', null);
   const { data, error } = await q;
   if (error) throw error;
   return data as unknown as IncidentRow[];
@@ -81,14 +83,15 @@ export async function countActiveIncidents(sb: SupabaseClient) {
 
 export async function overview(sb: SupabaseClient) {
   await lazyEvaluate();
-  const [nodes, services, incidents, activeCount] = await Promise.all([
-    listNodes(sb), sb.from('services').select('id,enabled'), listIncidents(sb, { limit: 8 }), countActiveIncidents(sb),
+  const [nodes, services, active, incidents, activeCount] = await Promise.all([
+    listNodes(sb), sb.from('services').select('id,enabled'), listIncidents(sb, { openOnly: true, limit: ACTIVE_INCIDENT_CAP }),
+    listIncidents(sb, { resolvedOnly: true, limit: 8 }), countActiveIncidents(sb),
   ]);
   const count = (s: NodeStatus) => nodes.filter((n) => n.enabled && n.effective === s).length;
   return {
     totals: { nodes: nodes.length, online: count('online'), offline: count('offline'), degraded: count('degraded'), unknown: nodes.filter((n) => !n.enabled || n.effective === 'unknown').length,
               services: (services.data ?? []).filter((s) => s.enabled).length, active_incidents: activeCount },
-    nodes, recent_incidents: incidents,
+    nodes, active_incidents: active, recent_incidents: incidents,
   };
 }
 

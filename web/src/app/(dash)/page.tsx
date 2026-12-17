@@ -27,6 +27,14 @@ export default async function Overview() {
       </section>
 
       <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Active incidents ({t.active_incidents})</h2>
+        <div className={`card ${t.active_incidents ? '!border-rose-500/40' : ''}`}>
+          <IncidentList items={o.active_incidents} empty="No active incidents. All clear." />
+          {t.active_incidents > o.active_incidents.length && <p className="border-t border-ink-700 px-4 py-2 text-xs text-slate-500">Showing the {o.active_incidents.length} most recent. <Link href="/incidents" className="text-sky-300 hover:underline">View all</Link></p>}
+        </div>
+      </section>
+
+      <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Nodes</h2><div className="flex flex-wrap items-center gap-3">{o.nodes.length > 1 && <NodeSortSelect current={sort} />}<Link href="/nodes/new" className="btn btn-primary">+ Add node</Link></div></div>
         {o.nodes.length === 0 ? (
           <div className="card p-8 text-center text-slate-400">No nodes yet. <Link href="/nodes/new" className="text-sky-300 underline">Add your first node</Link> to get an agent token.</div>
@@ -36,8 +44,8 @@ export default async function Overview() {
       </section>
 
       <section>
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Recent incidents</h2><Link href="/incidents" className="text-sm text-sky-300 hover:underline">View all</Link></div>
-        <div className="card"><IncidentList items={o.recent_incidents} /></div>
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Recently resolved</h2><Link href="/incidents" className="text-sm text-sky-300 hover:underline">View all</Link></div>
+        <div className="card"><IncidentList items={o.recent_incidents} empty="No resolved incidents yet." /></div>
       </section>
     </div>
   );

@@ -17,6 +17,7 @@ import { RangeTabs } from '@/components/RangeTabs';
 import { NodeActions } from '@/components/NodeActions';
 import { RenameNode } from '@/components/RenameNode';
 import { StatCard } from '@/components/StatCard';
+import { VmList } from '@/components/VmList';
 
 export default async function NodePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ range?: string }> }) {
   const { id } = await params;
@@ -102,7 +103,7 @@ export default async function NodePage({ params, searchParams }: { params: Promi
           <h1 className="text-xl font-semibold text-white">{node.display_name}</h1>
           <StatusBadge status={node.enabled ? eff : 'disabled'} />
           <span className="font-mono text-xs text-slate-500">{node.hostname}</span>
-          <RenameNode key={node.id} id={node.id} displayName={node.display_name} hostname={node.hostname} />
+          <RenameNode key={node.id} id={node.id} displayName={node.display_name} hostname={node.hostname} lanIp={node.lan_ip} />
         </div>
         <p className="mt-1 text-xs text-slate-500">All times on this page are in the node's own timezone: {node.timezone ? tzLabel(node.timezone) : 'unknown, showing UTC'}.</p>
         {node.enabled && node.status_reason && eff !== 'online' && <p className="mt-1 text-sm text-slate-400">{node.status_reason}</p>}
@@ -153,6 +154,7 @@ export default async function NodePage({ params, searchParams }: { params: Promi
       </section>
 
       <section><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Services</h2><div className="card"><ServiceTable rows={services} showNode={false} canEdit /></div></section>
+      {node.vms && <section><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Virtual machines ({node.vms.length} running)</h2><div className="card"><VmList vms={node.vms} stale={!live} /></div></section>}
       <section className="space-y-4">
         <div>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Active incidents ({active.total})</h2>
