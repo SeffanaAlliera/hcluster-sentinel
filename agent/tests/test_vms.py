@@ -54,6 +54,19 @@ class VmTests(unittest.TestCase):
         self.assertEqual([(s["name"], s["web"]) for s in c.probe("10.0.0.5")],
                          [("SSH", None), ("Web server :80", "http"), ("Jellyfin", "http")])
 
+    def test_probe_recognises_pihole_v6_behind_its_login_redirect(self):
+        def get(scheme, ip, port, path, timeout=3.0):
+            if path == "/admin/":
+                return {"status": 302, "headers": {"Location": "/admin/login"}, "body": ""}
+            if path == "/admin/login":
+                return {"status": 200, "headers": {}, "body": "<title>Pi-hole pihole2</title>"}
+            return {"status": 404, "headers": {}, "body": ""}
+        c = VmCollector()
+        c._open = lambda ip, port: port in (80, 443)
+        c.scanner.http_get = get
+        self.assertEqual([(s["name"], s["port"], s["web"], s["path"]) for s in c.probe("10.0.0.5")],
+                         [("Pi-hole", 80, "http", "/admin/"), ("Pi-hole", 443, "https", "/admin/")])
+
 
 if __name__ == "__main__":
     unittest.main()
