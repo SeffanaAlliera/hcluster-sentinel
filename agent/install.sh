@@ -180,6 +180,7 @@ else
   wait_active || { sc --no-pager --lines=15 status hcluster-agent.service || true; die "the service did not stay up; see: journalctl -u hcluster-agent -n 50" 1; }
 fi
 commit_code; rm -f "$UNIT_BAK"
+install_smart_timer
 sc --no-pager --lines=6 status hcluster-agent.service || true
 
 cat <<MSG

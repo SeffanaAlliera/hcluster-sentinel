@@ -139,6 +139,25 @@ render_unit() {
       "$SRC/systemd/hcluster-agent.service"
 }
 
+# ---- drive health timer (optional: a failure here never fails the install) -------------------------------------
+install_smart_timer() {
+  local f
+  if [[ $MANAGE_SYSTEM -eq 1 ]] && ! command -v smartctl >/dev/null; then
+    say "installing smartmontools (drive health)"
+    # no-recommends: smartmontools otherwise pulls in a mail server
+    { apt-get update -qq && apt-get install -y -qq --no-install-recommends smartmontools; } \
+      || warn "could not install smartmontools; drive health stays empty until you install it"
+  fi
+  for f in hcluster-smart.service hcluster-smart.timer; do
+    sed -e "s|/opt/hcluster-agent|$INSTALL_DIR|g" "$SRC/systemd/$f" > "$UNIT_DIR/$f"
+  done
+  if sc daemon-reload && sc enable --now hcluster-smart.timer; then
+    sc start --no-block hcluster-smart.service || true      # first reading now, not in 30 minutes
+  else
+    warn "drive health timer not enabled (see: systemctl status hcluster-smart.timer)"
+  fi
+}
+
 # ---- service control --------------------------------------------------------------------------------------------------
 wait_active() {   # active, and still active 2 s later (a crash-looping unit passes `restart` once)
   local i

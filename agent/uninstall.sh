@@ -15,7 +15,8 @@ require_root; check_layout
 take_lock
 if [[ $USE_SYSTEMD -eq 1 ]]; then
   sc disable --now hcluster-agent.service >/dev/null 2>&1 || true
-  rm -f "$UNIT_FILE"
+  sc disable --now hcluster-smart.timer >/dev/null 2>&1 || true
+  rm -f "$UNIT_FILE" "$UNIT_DIR/hcluster-smart.service" "$UNIT_DIR/hcluster-smart.timer"
   [[ $PURGE -eq 0 ]] || rm -rf "$UNIT_DIR/hcluster-agent.service.d"
   sc daemon-reload || true
 fi

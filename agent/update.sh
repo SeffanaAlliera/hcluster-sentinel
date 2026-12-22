@@ -33,6 +33,7 @@ if [[ $USE_SYSTEMD -eq 1 ]]; then
     warn "the service is neither running nor enabled; not starting it (sudo systemctl enable --now hcluster-agent)"
   fi
   rm -f "$UNIT_BAK"
+  install_smart_timer
   sc --no-pager --lines=5 status hcluster-agent.service || true
 fi
 commit_code
