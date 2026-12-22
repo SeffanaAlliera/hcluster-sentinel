@@ -34,6 +34,9 @@ The browser never talks to Supabase at all: login is a server action and every r
 * Consider enabling **MFA** and CAPTCHA in Supabase Auth, and a custom domain behind Vercel's protection features.
 * Supabase free projects pause after ~1 week of inactivity; the agents' traffic keeps yours active.
 
+## Drive health (SMART)
+Reading SMART needs raw device access, which the agent does not have. A separate `hcluster-smart` timer runs as root every 30 minutes, only reads (`smartctl -a`, LVM `lvs`), has no network, and writes `/run/hcluster-smart/storage.json` for the agent to pick up. No drive serial numbers are sent. Disable it with `sudo systemctl disable --now hcluster-smart.timer`.
+
 ## CPU power readings (RAPL)
 Linux keeps the RAPL energy counters readable by root only, because fine-grained power readings can be used for side-channel attacks. The agent unit gives its own group (`hcluster`) read access to those files at start-up. The access lasts until reboot. If you do not want this, delete the `ExecStartPre=` line from the unit and restart: the Power page then shows no data for that node.
 

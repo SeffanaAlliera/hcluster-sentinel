@@ -228,3 +228,7 @@ If you applied 0001–0003 from an **earlier zip**, do **not** reset anything. Y
 Do **not** re-run 0001 or 0002. Existing metric rows become "node-wide" (empty label). Then push the web code, run `git pull && sudo ./agent/update.sh` on each node, and add any new services (e.g. `dnsmasq-dhcp`) to the node's config. `supabase/tests/upgrade.mjs` tests this path against a copy of the old schema.
 
 Order when a release changes both sides: **database → web → agents** (new agents may send fields old servers reject; old agents always work with new servers).
+
+## Upgrading to the Storage tab
+1. Run `supabase/migrations/20260101000011_storage.sql`, then re-run `20260101000003_functions.sql`, in the Supabase SQL Editor.
+2. Deploy the web app, then update the agent on each node (`git pull && sudo bash agent/update.sh`). This also installs `smartmontools` and the `hcluster-smart` timer.

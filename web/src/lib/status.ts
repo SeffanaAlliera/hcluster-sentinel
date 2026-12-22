@@ -9,6 +9,17 @@ export interface NodeRow {
   prometheus_targets_up: number | null; prometheus_targets_total: number | null; prometheus_down_targets: string[];
   metrics_status: string; metrics_unavailable: string[]; created_at: string;
   lan_ip?: string | null; vms?: VmRow[] | null; vms_at?: string | null;
+  storage?: StorageInfo | null; storage_at?: string | null;
+}
+export interface DriveRow {
+  name: string; model: string; size_bytes: number; type: 'hdd' | 'ssd' | 'nvme' | 'usb' | 'emmc' | 'virtual'; mounts: string[];
+  smart?: 'ok' | 'standby' | 'unsupported'; read_at?: number; passed?: boolean; temperature_c?: number; power_on_hours?: number;
+  wear_percent?: number; spare_percent?: number; spare_threshold_percent?: number; critical_warning?: number;
+  reallocated_sectors?: number; pending_sectors?: number; uncorrectable_sectors?: number; media_errors?: number;
+}
+export interface StorageInfo {
+  smart_status: 'ok' | 'no_smartctl' | 'not_running'; drives: DriveRow[];
+  pools: { name: string; total_bytes: number; used_percent: number }[];
 }
 export interface VmServiceRow { name: string; port: number; web?: 'http' | 'https' | null; path: string }
 export interface VmRow {

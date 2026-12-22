@@ -9,6 +9,7 @@ import { pageCount, pageWindow, parsePage } from '../paging';
 import { drives, nics, pick, seriesKey, worstDrive, type LatestRow } from '../metrics';
 import { kwh, lastDays, parseRate, peso, totalSeries } from '../energy';
 import { parseNodeSort, sortNodes } from '../sort';
+import { driveHealth, sumVolumes, volumes } from '../storage';
 
 const NODE = '11111111-2222-3333-4444-555555555555';
 const base = (over: object = {}) => ({ schema: 1, node_id: NODE, reports: [{ collected_at: '2026-01-01T00:00:00Z', ...over }] });
@@ -212,5 +213,25 @@ describe('web GUI links', () => {
     expect(guiUrl({ check_type: 'tcp', target: '127.0.0.1:22' }, '10.0.0.1')).toBeNull();
     expect(guiUrl(http('javascript:alert(1)'), '10.0.0.1')).toBeNull();
     expect(vmGuiUrl({ name: 'SSH', port: 22, web: null, path: '/' }, '10.0.0.2')).toBeNull();
+  });
+});
+
+describe('storage', () => {
+  const d = { name: 'sda', model: 'X', size_bytes: 1000, type: 'ssd' as const, mounts: [] };
+  it('accepts a storage report', () => {
+    const r = agentPayload.parse(base({ storage: { smart_status: 'ok', drives: [{ ...d, passed: true, smart: 'ok' }], pools: [] } }));
+    expect(r.reports[0].storage!.drives[0]!.passed).toBe(true);
+  });
+  it('judges drive health', () => {
+    expect(driveHealth({ ...d, passed: true }).health).toBe('good');
+    expect(driveHealth(d).health).toBe('unknown');
+    expect(driveHealth({ ...d, passed: true, pending_sectors: 2 }).health).toBe('warning');
+    expect(driveHealth({ ...d, passed: false }).health).toBe('failing');
+  });
+  it('adds filesystems and thin pools like df does', () => {
+    const row = (name: string, value: number) => ({ name, label: '/', value, source: 'local', ts: '' });
+    const v = volumes([row('disk_total_bytes', 100), row('disk_available_bytes', 45), row('disk_percent', 50)],
+      { smart_status: 'ok', drives: [], pools: [{ name: 'pve/data', total_bytes: 200, used_percent: 25 }] });
+    expect(sumVolumes(v)).toEqual({ total: 300, used: 95, available: 195, percent: (100 * 95) / 290 });
   });
 });

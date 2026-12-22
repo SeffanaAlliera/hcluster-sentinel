@@ -12,9 +12,10 @@ from datetime import datetime, timezone
 from . import __version__
 from .checks import run_check
 from .config import Config
-from .localmetrics import DEFAULT_DISK_EXCLUDE, LocalCollector, host_info
+from .localmetrics import DEFAULT_DISK_EXCLUDE, LocalCollector, host_info, list_drives
 from .prometheus import collect as prom_collect
 from .reporter import Reporter
+from .storage import collect_storage
 from .vms import VmCollector
 
 log = logging.getLogger("hcluster.agent")
@@ -149,6 +150,11 @@ class Agent:
         if metrics_due:
             report["metrics_report"] = self.collect_metrics()
             self.next_metrics = self.now() + self.cfg.metrics_seconds
+            try:
+                mounts = list_drives(self.local.proc, self.local.mountpoints, self.local.disk_exclude)
+                report["storage"] = collect_storage(mounts, self.local.sys_root, self.local.proc)
+            except Exception:  # noqa: BLE001  drive inventory must never cost a heartbeat
+                log.exception("storage inventory failed")
             if self.vms:
                 try:
                     vms = self.vms.collect()

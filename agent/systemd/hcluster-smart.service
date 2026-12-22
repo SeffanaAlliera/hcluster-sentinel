@@ -1,0 +1,24 @@
+[Unit]
+Description=hCluster Sentinel drive health reader (read-only SMART)
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/opt/hcluster-agent/app
+ExecStart=/opt/hcluster-agent/venv/bin/python -m hcluster_agent.smart
+RuntimeDirectory=hcluster-smart
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=300
+
+# Runs as root for raw drive access, so everything else is locked down
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
+# lvs keeps its lock files here
+ReadWritePaths=-/run/lock

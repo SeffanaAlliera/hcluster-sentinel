@@ -135,6 +135,11 @@ begin
     if jsonb_typeof(p_report->'vms') = 'array' then
       update public.nodes set vms = p_report->'vms', vms_at = v_ts where id = p_node_id;
     end if;
+
+    -- latest snapshot of physical drives, their health and LVM thin pools
+    if jsonb_typeof(p_report->'storage') = 'object' then
+      update public.nodes set storage = p_report->'storage', storage_at = v_ts where id = p_node_id;
+    end if;
   end if;
 
   -- service checks ----------------------------------------------------

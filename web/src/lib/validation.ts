@@ -62,6 +62,34 @@ const vm = z.object({
   })).max(20).default([]),
 });
 
+const smallInt = z.number().int().min(0).max(1e15).optional();
+const drive = z.object({
+  name: text(32).pipe(z.string().min(1)),
+  model: text(80).default(''),
+  size_bytes: byteCount.max(1e18),
+  type: z.enum(['hdd', 'ssd', 'nvme', 'usb', 'emmc', 'virtual']),
+  mounts: z.array(text(64)).max(16).default([]),
+  smart: z.enum(['ok', 'standby', 'unsupported']).optional(),
+  read_at: smallInt,
+  passed: z.boolean().optional(),
+  temperature_c: smallInt,
+  power_on_hours: smallInt,
+  wear_percent: smallInt,
+  spare_percent: smallInt,
+  spare_threshold_percent: smallInt,
+  critical_warning: smallInt,
+  // raw counters are vendor-defined and can be very large
+  reallocated_sectors: z.number().min(0).optional(),
+  pending_sectors: z.number().min(0).optional(),
+  uncorrectable_sectors: z.number().min(0).optional(),
+  media_errors: z.number().min(0).optional(),
+});
+const storage = z.object({
+  smart_status: z.enum(['ok', 'no_smartctl', 'not_running']),
+  drives: z.array(drive).max(64),
+  pools: z.array(z.object({ name: text(128), total_bytes: byteCount.max(1e18), used_percent: z.number().min(0).max(100) })).max(16).default([]),
+});
+
 export const report = z.object({
   collected_at: iso,
   agent: z.object({ version: text(32) }).partial().optional(),
@@ -73,6 +101,7 @@ export const report = z.object({
   services: z.array(service).max(50).optional(),
   metrics_report: metricsReport.optional(),
   vms: z.array(vm).max(32).optional(),
+  storage: storage.optional(),
 });
 
 export const agentPayload = z.object({
