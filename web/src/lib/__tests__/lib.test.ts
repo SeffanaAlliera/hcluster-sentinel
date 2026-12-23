@@ -234,4 +234,8 @@ describe('storage', () => {
       { smart_status: 'ok', drives: [], pools: [{ name: 'pve/data', total_bytes: 200, used_percent: 25 }] });
     expect(sumVolumes(v)).toEqual({ total: 300, used: 95, available: 195, percent: (100 * 95) / 290 });
   });
+  it('ignores Proxmox pseudo filesystems and zero-size mounts', () => {
+    const rows = (label: string, total: number) => ['disk_total_bytes', 'disk_available_bytes'].map((name) => ({ name, label, value: total, source: 'local', ts: '' }));
+    expect(volumes([...rows('/var/lib/lxcfs', 0), ...rows('/etc/pve', 128), ...rows('/empty', 0)], null)).toEqual([]);
+  });
 });
