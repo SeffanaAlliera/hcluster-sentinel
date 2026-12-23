@@ -25,10 +25,14 @@ export function driveHealth(d: DriveRow): { health: DriveHealth; reasons: string
 
 export interface Volume { name: string; kind: 'filesystem' | 'thin pool'; total: number; used: number; available: number; percent: number }
 
+// Proxmox virtual filesystems: they show up as mounts but are not disk space
+const PSEUDO_MOUNTS = new Set(['/etc/pve', '/var/lib/lxcfs']);
+
 /** Mounted filesystems (from metrics) plus LVM thin pools (from the storage report). */
 export function volumes(latest: LatestRow[], storage: StorageInfo | null | undefined): Volume[] {
   const fs: Volume[] = drives(latest).flatMap((d) => {
-    if (d.total == null || d.available == null) return [];
+    // a zero-size filesystem would make its percentage 0 / 0 = NaN and poison every total
+    if (PSEUDO_MOUNTS.has(d.mount) || !d.total || d.total <= 0 || d.available == null) return [];
     // blocks reserved for root are neither available nor used, so "used" follows the reported percentage (like df)
     const p = d.percent ?? (100 * (d.total - d.available)) / d.total;
     const used = p >= 100 ? d.total - d.available : (d.available * p) / (100 - p);
