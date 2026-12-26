@@ -88,6 +88,39 @@ describe('POST /api/agent/report (real route + real SQL)', () => {
     await ctx.db.query('delete from public.rate_limits');
     expect((await send('x'.repeat(300 * 1024))).status).toBe(413);
   });
+
+  // direct calls: a streamed body with no, a false, or a malformed Content-Length
+  const streamed = (length: string | null, chunks = 1000, auth: string | null = token) => {
+    const state = { pulled: 0, cancelled: false };
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) { if (state.pulled++ < chunks) c.enqueue(new Uint8Array(16 * 1024).fill(120)); else c.close(); },
+      cancel() { state.cancelled = true; },
+    });
+    const headers: Record<string, string> = { 'x-real-ip': '7.7.7.7' };
+    if (auth) headers.authorization = `Bearer ${auth}`;
+    if (length !== null) headers['content-length'] = length;
+    return { state, req: new NextRequest('http://localhost/api/agent/report', { method: 'POST', headers, body: stream, duplex: 'half' } as never) };
+  };
+
+  it.each([null, '10', 'banana'])('stops reading an oversized stream (Content-Length: %s)', async (length) => {
+    await ctx.db.query('delete from public.rate_limits');
+    const { state, req } = streamed(length);
+    expect((await POST(req)).status).toBe(413);
+    expect(state.cancelled).toBe(true);
+    expect(state.pulled).toBeLessThan(25);      // 256 KiB = 16 chunks; 1000 were on offer
+  });
+
+  it('does not read the body of an unauthenticated request', async () => {
+    await ctx.db.query('delete from public.rate_limits');
+    const { state, req } = streamed(null, 1000, null);
+    expect((await POST(req)).status).toBe(401);
+    expect(state.pulled).toBeLessThan(2);       // the stream may prefill one chunk on its own
+  });
+
+  it('counts bytes, not characters', async () => {
+    await ctx.db.query('delete from public.rate_limits');
+    expect((await send('é'.repeat(140 * 1024))).status).toBe(413);   // 140k characters, 280 KiB
+  });
 });
 
 describe('real Python agent -> route -> Postgres, incl. failure simulation', () => {
