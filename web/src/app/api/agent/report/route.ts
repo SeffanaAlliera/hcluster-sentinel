@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { adminClient } from '@/lib/supabase/admin';
 import { agentPayload } from '@/lib/validation';
 import { parseBearer, parseToken, verifySecret } from '@/lib/tokens';
+import { readBodyLimited } from '@/lib/body';
 import { clientIp, ipKey, memoryLimit } from '@/lib/ratelimit';
 
 export const runtime = 'nodejs';
@@ -48,8 +49,9 @@ export async function POST(req: NextRequest) {
   if (rl.data === false) return json({ error: 'rate_limited' }, 429, { 'Retry-After': '30' });
 
   // 5) validate + sanitise
-  const text = await req.text();
-  if (text.length > MAX_BODY) return json({ error: 'payload_too_large' }, 413);
+  let text: string | null;
+  try { text = await readBodyLimited(req, MAX_BODY); } catch { return json({ error: 'invalid_body' }, 400); }
+  if (text === null) return json({ error: 'payload_too_large' }, 413);
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return json({ error: 'invalid_json' }, 400); }
   const parsed = agentPayload.safeParse(raw);

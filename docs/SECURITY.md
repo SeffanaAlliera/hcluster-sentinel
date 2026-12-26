@@ -21,17 +21,17 @@ The browser never talks to Supabase at all: login is a server action and every r
 * **Unauthorized registration**: impossible without an admin session; no self-registration endpoint.
 * **Dashboard auth**: Supabase Auth (email+password). Authorisation is the `admin_users` table, enforced by RLS — an authenticated stranger sees nothing. Disable public sign-ups (see DEPLOYMENT).
 * **RLS**: every table has RLS enabled. `authenticated` has SELECT-only on dashboard tables if `is_admin()`. `node_api_credentials`, `rate_limits`, `sentinel_settings` have no policies and no grants for client roles. All mutating SQL functions are `EXECUTE`-able by `service_role` only (verified by tests).
-* **Input validation**: zod schemas with strict enums, regex keys/metric names, numeric bounds, array caps, string truncation, control-char stripping, unknown fields dropped; 256 KB body cap; SQL uses typed casts and parameters (no string-built SQL).
+* **Input validation**: zod schemas with strict enums, regex keys/metric names, numeric bounds, array caps, string truncation, control-char stripping, unknown fields dropped; 256 KiB body cap (counted while the body is read); SQL uses typed casts and parameters (no string-built SQL).
 * **Rate limiting** (no Redis): per-instance memory guard → DB-backed limits shared across serverless instances: 30 req/min per node, 20 failed auths / 10 min per IP (then 429 even for valid tokens from that IP). Login: 10 attempts / 10 min / IP per instance + Supabase Auth's own limits. For volumetric abuse, add a Vercel Firewall rate-limit rule on `/api/agent/report`.
 * **CSRF**: dashboard mutations require same-origin `Origin` + JSON; cookies are `SameSite=Lax`.
-* **Headers**: strict CSP (`connect-src 'self'`), HSTS, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, `noindex`.
+* **Headers**: nonce-based CSP on pages (report-only until `CSP_ENFORCE=true`; `connect-src 'self'`; inline `style=""` attributes stay allowed), HSTS, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, `noindex`.
 * **Agent hardening** (systemd): dedicated unprivileged user, `NoNewPrivileges`, `ProtectSystem=strict`, empty capability set, syscall filter, memory/CPU caps.
 * `/api/health` reveals nothing; no private IPs or hostnames are exposed to unauthenticated visitors (everything except `/login`, `/api/health`, `/api/agent/*`, `/api/cron/*` requires an admin session; the latter two require a token/secret).
 
 ## Residual risks / hardening ideas
 * A **stolen node token** lets an attacker submit fake health data for that node only. Rotate it from the node page.
 * The in-memory limiter is per serverless instance (best effort); the DB limiter is authoritative. Add Vercel Firewall rules for DDoS-class traffic.
-* Consider enabling **MFA** and CAPTCHA in Supabase Auth, and a custom domain behind Vercel's protection features.
+* The login form has no **MFA** step yet, so turning MFA on in Supabase alone does not protect the dashboard. Consider adding it, and CAPTCHA in Supabase Auth, and a custom domain behind Vercel's protection features.
 * Supabase free projects pause after ~1 week of inactivity; the agents' traffic keeps yours active.
 
 ## Drive health (SMART)
